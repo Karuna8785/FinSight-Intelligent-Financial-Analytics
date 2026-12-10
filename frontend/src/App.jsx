@@ -4,6 +4,8 @@ import { DataTable, ErrorBoundary, Icon, ToastStack } from "./components";
 import { AlertStreamProvider, useAlertStream } from "./context/AlertStreamContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { DashboardPage } from "./pages/DashboardPage";
+import { CustomersPage } from "./pages/CustomersPage";
+import { FraudIntelligencePage } from "./pages/FraudIntelligencePage";
 import { LoginPage } from "./pages/LoginPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
 
@@ -102,36 +104,8 @@ function AppShell() {
         <ErrorBoundary key={active}>
           {active === "grid" && <DashboardPage onNavigate={setActive} />}
           {active === "transactions" && <TransactionsPage />}
-          {active === "customers" && (
-            <SimpleModule
-              title="Customer profiles"
-              subtitle="Customer 360"
-              token={token}
-              path="/customers?page_size=100"
-              columns={[
-                "customer_code",
-                "full_name",
-                "segment",
-                "country",
-                "risk_tier",
-                "account_balance_usd",
-              ]}
-            />
-          )}
-          {active === "fraud" && (
-            <SimpleModule
-              title="Fraud intelligence"
-              subtitle="Model and monitoring"
-              token={token}
-              path="/fraud/predictions?limit=100"
-              columns={[
-                "transaction_id",
-                "fraud_probability",
-                "predicted_label",
-                "threshold_used",
-              ]}
-            />
-          )}
+          {active === "customers" && <CustomersPage />}
+          {active === "fraud" && <FraudIntelligencePage />}
           {active === "reconciliation" && (
             <SimpleModule
               title="Reconciliation"
