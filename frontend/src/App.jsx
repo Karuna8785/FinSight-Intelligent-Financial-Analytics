@@ -11,6 +11,7 @@ import {
   FraudIntelligencePage,
   InvestigationsPage,
   LoginPage,
+  PlatformOpsPage,
   ReconciliationPage,
   TransactionsPage,
 } from "./pages";
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   ["Reconciliation", "reconciliation", "reconciliation"],
   ["Investigations", "investigations", "investigations"],
   ["Reports & compliance", "compliance", "reports"],
+  ["Platform ops & rules", "ops", "audit"],
 ];
 
 function Sidebar({ active, setActive, user, logout, openAlertsCount, onOpenPalette }) {
@@ -136,6 +138,7 @@ function AppShell() {
           {active === "reconciliation" && <ReconciliationPage />}
           {active === "investigations" && <InvestigationsPage />}
           {active === "compliance" && <ComplianceAdminPage />}
+          {active === "ops" && <PlatformOpsPage />}
         </ErrorBoundary>
       </main>
       <CommandPalette

@@ -2,7 +2,7 @@
  * Domain-grouped API service functions wrapping every FinSight v1 endpoint.
  */
 
-import { apiRequest, buildQueryString } from "./client";
+import { apiRequest, buildQueryString } from "./client.js";
 
 export const authApi = {
   login: (payload) => apiRequest("/auth/login", { method: "POST", body: payload }),
@@ -82,6 +82,21 @@ export const fraudApi = {
     }),
   predictions: (token, limit = 50) =>
     apiRequest(`/fraud/predictions${buildQueryString({ limit })}`, { token }),
+  driftMonitor: (token) => apiRequest("/fraud/drift-monitor", { token }),
+  anomalies: (token, contamination = 0.12) =>
+    apiRequest(`/fraud/anomalies${buildQueryString({ contamination })}`, { token }),
+  customerSegments: (token, nClusters = 4) =>
+    apiRequest(`/fraud/customer-segments${buildQueryString({ n_clusters: nClusters })}`, {
+      token,
+    }),
+  thresholdOptimizer: (token, fpCost = 15, fnCost = 450) =>
+    apiRequest(
+      `/fraud/threshold-optimizer${buildQueryString({
+        false_positive_cost: fpCost,
+        false_negative_cost: fnCost,
+      })}`,
+      { token, method: "POST" }
+    ),
 };
 
 export const reconciliationApi = {
@@ -134,4 +149,45 @@ export const auditApi = {
   list: (token, params = {}) =>
     apiRequest(`/audit-logs${buildQueryString(params)}`, { token }),
   summary: (token) => apiRequest("/audit-logs/summary", { token }),
+};
+
+export const rulesApi = {
+  list: (token, activeOnly = false) =>
+    apiRequest(`/rules${buildQueryString({ active_only: activeOnly || undefined })}`, { token }),
+  create: (token, payload) => apiRequest("/rules", { token, method: "POST", body: payload }),
+  update: (token, ruleId, payload) =>
+    apiRequest(`/rules/${ruleId}`, { token, method: "PATCH", body: payload }),
+  versions: (token, ruleId) => apiRequest(`/rules/${ruleId}/versions`, { token }),
+  simulate: (token, payload) =>
+    apiRequest("/rules/simulate", { token, method: "POST", body: payload }),
+};
+
+export const webhooksApi = {
+  list: (token) => apiRequest("/webhooks", { token }),
+  create: (token, payload) => apiRequest("/webhooks", { token, method: "POST", body: payload }),
+  dispatch: (token, subscriptionId, payload) =>
+    apiRequest(`/webhooks/${subscriptionId}/dispatch`, { token, method: "POST", body: payload }),
+  deliveries: (token, subscriptionId) =>
+    apiRequest(`/webhooks/${subscriptionId}/deliveries`, { token }),
+};
+
+export const apiKeysApi = {
+  list: (token) => apiRequest("/api-keys", { token }),
+  create: (token, payload) => apiRequest("/api-keys", { token, method: "POST", body: payload }),
+  revoke: (token, keyId) => apiRequest(`/api-keys/${keyId}`, { token, method: "DELETE" }),
+  catalog: (token) => apiRequest("/api-keys/permissions/catalog", { token }),
+};
+
+export const platformOpsApi = {
+  dataQualityReport: (token) => apiRequest("/data-quality/report", { token }),
+  ledgerInvariants: (token) => apiRequest("/data-quality/ledger-invariants", { token }),
+  verifyAuditChain: (token) => apiRequest("/compliance/audit-chain/verify", { token }),
+  sarDossier: (token, investigationId, maskPii = true) =>
+    apiRequest(`/compliance/sar/${investigationId}${buildQueryString({ mask_pii: maskPii })}`, {
+      token,
+    }),
+  listChargebacks: (token) => apiRequest("/compliance/chargebacks", { token }),
+  createChargeback: (token, payload) =>
+    apiRequest("/compliance/chargebacks", { token, method: "POST", body: payload }),
+  chargebackAnalytics: (token) => apiRequest("/compliance/chargebacks/analytics", { token }),
 };
