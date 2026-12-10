@@ -3,13 +3,38 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import hashlib
+import json
 import math
 from typing import Any
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import asc, desc, func, select
 from sqlalchemy.orm import Session
 
+from app.models.compliance import AuditHashChain
 from app.models.governance import AuditLog
+
+
+GENESIS_HASH = "0" * 64
+
+
+def compute_audit_entry_hash(prev_hash: str, entry: AuditLog) -> str:
+    """Compute canonical SHA-256 link hash for an AuditLog entry."""
+    canonical = json.dumps(
+        {
+            "prev_hash": prev_hash,
+            "audit_log_id": entry.id,
+            "actor_email": entry.actor_email,
+            "action": entry.action,
+            "resource_type": entry.resource_type,
+            "resource_id": entry.resource_id,
+            "details_json": entry.details_json or {},
+            "ip_address": entry.ip_address,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def record_audit_event(
@@ -23,7 +48,7 @@ def record_audit_event(
     details: dict[str, Any] | None = None,
     ip_address: str = "127.0.0.1",
 ) -> AuditLog:
-    """Append an immutable compliance audit log entry."""
+    """Append an immutable compliance audit log entry and hash-chain link."""
     entry = AuditLog(
         actor_user_id=actor_user_id,
         actor_email=actor_email,
@@ -35,7 +60,48 @@ def record_audit_event(
     )
     db.add(entry)
     db.flush()
+
+    prev_chain = db.scalar(select(AuditHashChain).order_by(desc(AuditHashChain.id)).limit(1))
+    prev_hash = prev_chain.entry_hash if prev_chain else GENESIS_HASH
+    entry_hash = compute_audit_entry_hash(prev_hash, entry)
+    db.add(
+        AuditHashChain(
+            audit_log_id=entry.id,
+            prev_hash=prev_hash,
+            entry_hash=entry_hash,
+        )
+    )
+    db.flush()
     return entry
+
+
+def verify_audit_hash_chain(db: Session) -> dict[str, Any]:
+    """Walk the AuditHashChain sequentially and verify cryptographic integrity."""
+    links = list(db.scalars(select(AuditHashChain).order_by(asc(AuditHashChain.id))).all())
+    if not links:
+        return {"intact": True, "checked_links": 0, "broken_links": []}
+
+    broken: list[dict[str, Any]] = []
+    expected_prev = GENESIS_HASH
+
+    for link in links:
+        entry = db.get(AuditLog, link.audit_log_id)
+        if entry is None:
+            broken.append({"chain_id": link.id, "reason": "missing_audit_log"})
+            continue
+        if link.prev_hash != expected_prev:
+            broken.append({"chain_id": link.id, "audit_log_id": entry.id, "reason": "prev_hash_mismatch"})
+        recomputed = compute_audit_entry_hash(link.prev_hash, entry)
+        if link.entry_hash != recomputed:
+            broken.append({"chain_id": link.id, "audit_log_id": entry.id, "reason": "entry_hash_mismatch"})
+        expected_prev = link.entry_hash
+
+    return {
+        "intact": len(broken) == 0,
+        "checked_links": len(links),
+        "head_hash": links[-1].entry_hash,
+        "broken_links": broken,
+    }
 
 
 def list_audit_logs(
