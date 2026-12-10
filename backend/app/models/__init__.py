@@ -8,6 +8,12 @@ from app.models.governance import Alert, AuditLog, FinancialReport
 from app.models.investigation import Investigation, InvestigationNote
 from app.models.operations import IdempotencyRecord, IngestionJob
 from app.models.reconciliation import PaymentRecord, ReconciliationResult
+from app.models.rules_and_webhooks import (
+    FraudRule,
+    FraudRuleVersion,
+    WebhookDelivery,
+    WebhookSubscription,
+)
 from app.models.transaction import Transaction
 from app.models.user import Role, User
 
@@ -26,6 +32,10 @@ __all__ = [
     "InvestigationNote",
     "IdempotencyRecord",
     "IngestionJob",
+    "WebhookSubscription",
+    "WebhookDelivery",
+    "FraudRule",
+    "FraudRuleVersion",
     "PaymentRecord",
     "ReconciliationResult",
     "FinancialReport",
