@@ -1,0 +1,58 @@
+"""FastAPI application entrypoint for FinSight Intelligent Financial Analytics."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.audit import router as audit_router
+from app.api.v1.auth import router as auth_router
+from app.core.config import get_settings
+from app.database.base import Base
+from app.database.seed import seed_database
+from app.database.session import SessionLocal, engine
+import app.models  # noqa: F401
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize schema and seed baseline data on startup."""
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        seed_database(db)
+    yield
+
+
+def create_app() -> FastAPI:
+    """Application factory creating the configured FastAPI instance."""
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.app_name,
+        version="1.0.0",
+        description=(
+            "FinSight AI-Powered Financial Intelligence, Transaction Processing, "
+            "Reconciliation, Forecasting, and Fraud Analytics Platform."
+        ),
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/health", tags=["Health"])
+    def health_check() -> dict[str, str]:
+        return {"status": "ok", "service": "finsight-api"}
+
+    app.include_router(auth_router, prefix=settings.api_v1_prefix)
+    app.include_router(audit_router, prefix=settings.api_v1_prefix)
+    return app
+
+
+app = create_app()
