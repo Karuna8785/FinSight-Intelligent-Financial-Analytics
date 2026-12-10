@@ -1,24 +1,32 @@
-import { useEffect, useState } from "react";
-import { apiRequest } from "./api/client";
-import { DataTable, ErrorBoundary, Icon, ToastStack } from "./components";
+import { useMemo, useState } from "react";
+import { CommandPalette, ErrorBoundary, Icon, ToastStack } from "./components";
 import { AlertStreamProvider, useAlertStream } from "./context/AlertStreamContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { DashboardPage } from "./pages/DashboardPage";
-import { CustomersPage } from "./pages/CustomersPage";
-import { FraudIntelligencePage } from "./pages/FraudIntelligencePage";
-import { LoginPage } from "./pages/LoginPage";
-import { TransactionsPage } from "./pages/TransactionsPage";
+import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import {
+  ComplianceAdminPage,
+  CustomersPage,
+  DashboardPage,
+  ExpenseForecastPage,
+  FraudIntelligencePage,
+  InvestigationsPage,
+  LoginPage,
+  ReconciliationPage,
+  TransactionsPage,
+} from "./pages";
 
 const NAV_ITEMS = [
   ["Overview", "grid", "grid"],
   ["Transactions", "transactions", "transactions"],
   ["Customers", "customers", "customers"],
   ["Fraud intelligence", "fraud", "fraud"],
+  ["Expense & forecast", "analytics", "analytics"],
   ["Reconciliation", "reconciliation", "reconciliation"],
   ["Investigations", "investigations", "investigations"],
+  ["Reports & compliance", "compliance", "reports"],
 ];
 
-function Sidebar({ active, setActive, user, logout, openAlertsCount }) {
+function Sidebar({ active, setActive, user, logout, openAlertsCount, onOpenPalette }) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -28,7 +36,19 @@ function Sidebar({ active, setActive, user, logout, openAlertsCount }) {
           <span>Intelligence</span>
         </div>
       </div>
-      <nav>
+
+      <button
+        type="button"
+        className="fs-sidebar-cmd"
+        onClick={onOpenPalette}
+        aria-label="Open command palette"
+      >
+        <Icon name="search" size={14} />
+        <span>Quick jump...</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+
+      <nav aria-label="Main navigation">
         {NAV_ITEMS.map(([label, key, iconName]) => (
           <button
             key={key}
@@ -46,6 +66,7 @@ function Sidebar({ active, setActive, user, logout, openAlertsCount }) {
           </button>
         ))}
       </nav>
+
       <button type="button" className="profile" onClick={logout} title="Sign out">
         <div className="avatar">{user?.full_name?.slice(0, 1) || "A"}</div>
         <div>
@@ -57,35 +78,39 @@ function Sidebar({ active, setActive, user, logout, openAlertsCount }) {
   );
 }
 
-function SimpleModule({ title, subtitle, token, path, columns }) {
-  const [data, setData] = useState([]);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    apiRequest(path, { token })
-      .then((result) => setData(Array.isArray(result) ? result : result.items || []))
-      .catch((err) => setError(err.message));
-  }, [path, token]);
-
-  return (
-    <div className="fs-page">
-      <header className="page-header">
-        <div>
-          <span className="eyebrow">{subtitle}</span>
-          <h1>{title}</h1>
-        </div>
-      </header>
-      {error && <div className="error page-error">{error}</div>}
-      <section className="panel recent">
-        <DataTable columns={columns} rows={data} />
-      </section>
-    </div>
-  );
-}
-
 function AppShell() {
-  const { isAuthenticated, token, user, logout } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const { openAlertsCount } = useAlertStream();
   const [active, setActive] = useState("grid");
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const commands = useMemo(
+    () => [
+      ...NAV_ITEMS.map(([label, key]) => ({
+        id: `nav-${key}`,
+        label: `Go to ${label}`,
+        category: "Navigation",
+        action: () => setActive(key),
+      })),
+      {
+        id: "action-logout",
+        label: "Sign out of FinSight",
+        category: "Session",
+        action: logout,
+      },
+    ],
+    [logout]
+  );
+
+  useKeyboardShortcuts(
+    useMemo(
+      () => ({
+        onCommandPalette: () => setPaletteOpen((prev) => !prev),
+        onEscape: () => setPaletteOpen(false),
+      }),
+      []
+    )
+  );
 
   if (!isAuthenticated) {
     return <LoginPage />;
@@ -99,6 +124,7 @@ function AppShell() {
         user={user}
         logout={logout}
         openAlertsCount={openAlertsCount}
+        onOpenPalette={() => setPaletteOpen(true)}
       />
       <main className="content">
         <ErrorBoundary key={active}>
@@ -106,32 +132,17 @@ function AppShell() {
           {active === "transactions" && <TransactionsPage />}
           {active === "customers" && <CustomersPage />}
           {active === "fraud" && <FraudIntelligencePage />}
-          {active === "reconciliation" && (
-            <SimpleModule
-              title="Reconciliation"
-              subtitle="Payment matching"
-              token={token}
-              path="/reconciliation/payments"
-              columns={[
-                "external_payment_id",
-                "transaction_ref",
-                "gateway_name",
-                "amount_usd",
-                "settlement_status",
-              ]}
-            />
-          )}
-          {active === "investigations" && (
-            <SimpleModule
-              title="Investigations"
-              subtitle="Case management"
-              token={token}
-              path="/investigations"
-              columns={["case_number", "title", "priority", "status", "customer_id"]}
-            />
-          )}
+          {active === "analytics" && <ExpenseForecastPage />}
+          {active === "reconciliation" && <ReconciliationPage />}
+          {active === "investigations" && <InvestigationsPage />}
+          {active === "compliance" && <ComplianceAdminPage />}
         </ErrorBoundary>
       </main>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={commands}
+      />
       <ToastStack />
     </div>
   );
