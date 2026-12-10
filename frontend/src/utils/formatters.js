@@ -13,14 +13,13 @@ const CURRENCY_LOCALES = {
 
 export const SUPPORTED_CURRENCIES = ["USD", "EUR", "GBP", "CAD", "INR", "JPY"];
 
-export const TRANSACTION_CHANNELS = ["card", "wire", "ach", "wallet", "crypto_ramp"];
+export const TRANSACTION_CHANNELS = ["card", "wire", "ach", "pos", "online", "crypto"];
 
 export const TRANSACTION_STATUSES = [
   "completed",
   "pending",
+  "failed",
   "flagged",
-  "under_review",
-  "blocked",
   "reversed",
 ];
 
@@ -28,16 +27,16 @@ export const RISK_LEVELS = ["low", "medium", "high", "critical"];
 
 export const INVESTIGATION_STATUSES = [
   "open",
-  "in_progress",
-  "escalated",
-  "resolved_fraud",
-  "resolved_false_positive",
+  "in_review",
+  "pending_evidence",
+  "resolved",
   "closed",
+  "escalated",
 ];
 
 export const INVESTIGATION_PRIORITIES = ["low", "medium", "high", "critical"];
 
-export const ALERT_SEVERITIES = ["info", "warning", "high", "critical"];
+export const ALERT_SEVERITIES = ["low", "medium", "high", "critical"];
 
 export function formatCurrency(value, currency = "USD", fractionDigits = 0) {
   const numeric = Number(value ?? 0);

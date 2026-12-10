@@ -65,20 +65,20 @@ test("validators catch invalid payloads and accept valid payloads", () => {
 
   const txErrs = validateTransactionCreate({
     customer_id: 0,
-    amount_original: -10,
+    original_amount: -10,
     merchant_name: "",
     merchant_category: "",
-    currency: "US",
+    original_currency: "US",
     country: "U",
   });
   assert.equal(Object.keys(txErrs).length, 6);
 
   const validTx = validateTransactionCreate({
     customer_id: 1,
-    amount_original: 250,
+    original_amount: 250,
     merchant_name: "CloudOps",
     merchant_category: "saas",
-    currency: "USD",
+    original_currency: "USD",
     country: "US",
   });
   assert.equal(hasValidationErrors(validTx), false);
