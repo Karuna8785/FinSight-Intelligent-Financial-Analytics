@@ -21,6 +21,11 @@ from app.core.config import get_settings
 from app.database.base import Base
 from app.database.seed import seed_database
 from app.database.session import SessionLocal, engine
+from app.middleware import (
+    CorrelationLoggingMiddleware,
+    RateLimitMiddleware,
+    SecurityHeadersMiddleware,
+)
 import app.models  # noqa: F401
 
 
@@ -53,6 +58,16 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(
+        RateLimitMiddleware,
+        max_requests=settings.rate_limit_requests_per_minute,
+        window_seconds=settings.rate_limit_window_seconds,
+    )
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        enable_hsts=settings.app_env == "production",
+    )
+    app.add_middleware(CorrelationLoggingMiddleware)
 
     @app.get("/health", tags=["Health"])
     def health_check() -> dict[str, str]:
