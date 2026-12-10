@@ -1,25 +1,25 @@
 # FinSight Repository Engineering Progress Report
 
-Generated: 2026-12-10 07:15 UTC
+Generated: 2026-12-10 07:35 UTC
 
 ## Long-Term Target Progress
 
 | Target Metric | Current Actual | Long-Term Goal | Completion | Remaining |
 |---|---:|---:|---:|---:|
-| Meaningful Source Code LOC | 5,972 | 500,000 | 1.19% | 494,028 |
-| Git Commits | 13 | 100 | 13.0% | 87 |
-| GitHub Pull Requests | 6 | 100 | 6.0% | 94 |
-| Merged Pull Requests | 6 | 100 | 6.0% | 94 |
+| Meaningful Source Code LOC | 6,322 | 500,000 | 1.26% | 493,678 |
+| Git Commits | 15 | 100 | 15.0% | 85 |
+| GitHub Pull Requests | 7 | 100 | 7.0% | 93 |
+| Merged Pull Requests | 7 | 100 | 7.0% | 93 |
 
 ## Source LOC Breakdown by Area
 
 - **Backend LOC**: 5,350
-- **Frontend LOC**: 0
+- **Frontend LOC**: 350
 - **ML Pipeline LOC**: 267
 - **Automation Scripts LOC**: 355
 - **Test LOC (subset across areas)**: 541
-- **Config Lines**: 37
-- **Documentation Lines**: 320
+- **Config Lines**: 2,134
+- **Documentation Lines**: 341
 - **Data / Generated Lines (excluded from source LOC)**: 11,640
 
 ## Breakdown by Language
@@ -27,12 +27,17 @@ Generated: 2026-12-10 07:15 UTC
 | Language | Lines |
 |---|---:|
 | Python | 5,972 |
-| Markdown | 296 |
+| JSON | 2,097 |
+| Markdown | 317 |
+| JavaScript | 283 |
+| CSS | 67 |
 | Config | 37 |
 | Text | 24 |
 
 ## Recent Commits
 
+- `fcdc2d0 Merge pull request #7 from Karuna8785/feat/investigations-alerts-reports`
+- `4744921 feat(governance): add investigations alerts reports and websocket`
 - `9d3bcb2 Merge pull request #6 from Karuna8785/feat/analytics-reconciliation-forecasting`
 - `9ce3d7a feat(analytics,reconciliation): add DB dashboard KPIs, expense anomalies, Ridge cashflow forecasting, and payment reconciliation`
 - `7a67c03 Merge pull request #5 from Karuna8785/feat/ml-fraud-detection-pipeline`
