@@ -6,16 +6,19 @@ from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.deps import get_client_ip, get_current_user, require_roles
+from app.core.deps import get_bearer_token, get_client_ip, get_current_user, require_roles
 from app.database.session import get_db
 from app.models.user import Role, User
 from app.schemas.auth import (
     AdminRoleUpdateRequest,
     ChangePasswordRequest,
     LoginRequest,
+    LogoutRequest,
     ProfileUpdateRequest,
+    RefreshTokenRequest,
     RegisterRequest,
     RoleOut,
+    SessionOut,
     TokenResponse,
     UserOut,
 )
@@ -24,7 +27,10 @@ from app.services.auth_service import (
     admin_update_user_role,
     authenticate_user,
     change_user_password,
+    list_active_sessions,
     register_user,
+    revoke_session_tokens,
+    rotate_refresh_token,
     serialize_user,
     token_expiry_minutes,
     update_user_profile,
@@ -50,8 +56,8 @@ def login(
     request: Request,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
-    """Authenticate via email or username and return a signed JWT access token."""
-    token, user = authenticate_user(
+    """Authenticate via email or username and return signed JWT access + refresh tokens."""
+    token, refresh_token, user = authenticate_user(
         db,
         identifier=payload.identifier,
         password=payload.password,
@@ -59,9 +65,60 @@ def login(
     )
     return TokenResponse(
         access_token=token,
+        refresh_token=refresh_token,
         expires_in_minutes=token_expiry_minutes(),
         user=serialize_user(user),
     )
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_tokens(
+    payload: RefreshTokenRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    """Exchange a valid refresh token for a rotated access + refresh token pair."""
+    token, refresh_token, user = rotate_refresh_token(
+        db,
+        raw_refresh_token=payload.refresh_token,
+        ip_address=get_client_ip(request),
+    )
+    return TokenResponse(
+        access_token=token,
+        refresh_token=refresh_token,
+        expires_in_minutes=token_expiry_minutes(),
+        user=serialize_user(user),
+    )
+
+
+@router.post("/logout", response_model=MessageResponse)
+def logout(
+    request: Request,
+    payload: LogoutRequest | None = None,
+    raw_token: str | None = Depends(get_bearer_token),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Revoke current access token and matching or all refresh sessions."""
+    opts = payload or LogoutRequest()
+    revoked_count = revoke_session_tokens(
+        db,
+        user=current_user,
+        raw_access_token=raw_token,
+        raw_refresh_token=opts.refresh_token,
+        revoke_all=opts.revoke_all,
+        ip_address=get_client_ip(request),
+    )
+    return MessageResponse(message=f"Logged out cleanly ({revoked_count} token(s) revoked).")
+
+
+@router.get("/sessions", response_model=list[SessionOut])
+def active_sessions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[SessionOut]:
+    """List active refresh token sessions for the authenticated user."""
+    return [SessionOut.model_validate(s) for s in list_active_sessions(db, current_user.id)]
 
 
 @router.get("/me", response_model=UserOut)
