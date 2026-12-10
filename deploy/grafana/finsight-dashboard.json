@@ -1,0 +1,54 @@
+{
+  "title": "FinSight Platform & Fraud Observability",
+  "uid": "finsight-ops-v1",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total Transactions Processed",
+      "targets": [
+        { "expr": "finsight_transactions_total", "refId": "A" }
+      ],
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Suspicious Transactions Flagged",
+      "targets": [
+        { "expr": "finsight_transactions_suspicious_total", "refId": "A" }
+      ],
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Open Alerts",
+      "targets": [
+        { "expr": "finsight_alerts_open", "refId": "A" }
+      ],
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Open Investigation Cases",
+      "targets": [
+        { "expr": "finsight_investigations_open", "refId": "A" }
+      ],
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Cumulative USD Transaction Volume",
+      "targets": [
+        { "expr": "finsight_transaction_volume_usd_total", "refId": "A" }
+      ],
+      "gridPos": { "x": 0, "y": 4, "w": 24, "h": 8 }
+    }
+  ]
+}

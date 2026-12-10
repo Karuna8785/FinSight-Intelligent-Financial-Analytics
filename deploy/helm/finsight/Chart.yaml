@@ -1,0 +1,6 @@
+apiVersion: v2
+name: finsight
+description: FinSight Intelligent Financial Analytics & Fraud Detection Platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

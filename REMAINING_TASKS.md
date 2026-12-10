@@ -1,38 +1,16 @@
 # Remaining Tasks
 
-## Immediate Priority
+## Completed Foundation & Platform Core
 
-1. Complete investigation, alert, report, and WebSocket tests.
-2. Add the missing Next.js frontend core and API integration.
-3. Add Docker, Docker Compose, and CI validation.
-4. Complete the 105-contribution roadmap only through genuine, tested increments.
+All core website modules, backend authentication/security hardening, ML intelligence endpoints, compliance/SAR/chargebacks, Docker Compose, CI, Helm templates, and Grafana observability are implemented and passing tests.
 
-## Backend
+## Next Engineering Waves Toward 100+ PRs & 200,000+ Meaningful LOC
 
-- Refresh/revoke tokens.
-- API key authentication.
-- Fine-grained permissions and rate limiting.
-- Idempotency keys and batch ingestion.
-- Webhook signing and configurable fraud rules.
-- Health/readiness and OpenAPI hardening.
-
-## Data and ML
-
-- Expanded rolling-window features and anomaly ensembles.
-- Model calibration and drift monitoring.
-- Cost-sensitive thresholds and segmentation.
-- Database indexes, partitioning, and data-quality jobs.
-
-## Frontend
-
-- Next.js App Router and FinSight design system.
-- Authentication and dashboard.
-- Transactions, customers, fraud, reconciliation, investigations, and reports.
-- Reusable tables, charts, alert toasts, and accessibility.
-
-## Testing and Operations
-
-- Expand API/RBAC tests.
-- Add Playwright workflows.
-- Add lint/type/build checks.
-- Add observability and security headers.
+1. **Database & Data Engineering (Roadmap PRs #26–#40)**:
+   - PostgreSQL composite indexes, monthly partitioning DDL, materialized executive KPI views, ETL gateway normalizer, cold archival job, read-replica routing, and 100k-row benchmark seed CLI.
+2. **ML & Forecasting Expansion (Roadmap PRs #41–#55)**:
+   - Rolling-window behavioral features (1h/24h/7d), LightGBM benchmark, isotonic/Platt probability calibration, SHAP feature attribution, SARIMA seasonal forecasting, and graph ring indicators.
+3. **Financial Compliance & Analytics (Roadmap PRs #56–#70)**:
+   - Fuzzy reconciliation matching, settlement fee discrepancy analyzer, duplicate payment clustering, cohort retention analytics, budget variance forecasting, scheduled PDF briefings, and investigation SLA tracking.
+4. **QA, Load Testing & Streaming (Roadmap PRs #86–#105)**:
+   - Hypothesis property-based tests, Locust throughput suite, Playwright E2E browser specs, Redis KPI cache layer, and Kafka streaming ingestion worker.
