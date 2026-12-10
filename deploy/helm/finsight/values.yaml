@@ -1,0 +1,45 @@
+replicaCount:
+  backend: 2
+  frontend: 2
+
+image:
+  backend:
+    repository: ghcr.io/karuna8785/finsight-backend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: ghcr.io/karuna8785/finsight-frontend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+
+service:
+  backendPort: 8000
+  frontendPort: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  host: finsight.local
+
+env:
+  APP_ENV: production
+  DEBUG: "false"
+  RATE_LIMIT_REQUESTS_PER_MINUTE: "300"
+  ACCESS_TOKEN_EXPIRE_MINUTES: "60"
+  REFRESH_TOKEN_EXPIRE_DAYS: "14"
+
+resources:
+  backend:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  frontend:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
