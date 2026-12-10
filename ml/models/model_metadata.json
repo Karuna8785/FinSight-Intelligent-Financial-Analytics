@@ -1,0 +1,83 @@
+{
+  "model_name": "FinSight Fraud Classifier",
+  "version_tag": "v20261210.061307",
+  "algorithm": "XGBoostClassifier",
+  "is_synthetic_data": true,
+  "disclaimer": "Metrics are computed on a synthetic transaction test split for development and demonstration only. They do not represent real-world production banking accuracy.",
+  "training_samples": 3000,
+  "test_samples": 1000,
+  "fraud_rate_pct": 9.83,
+  "metrics": {
+    "precision": 0.3719,
+    "recall": 0.4592,
+    "f1_score": 0.411,
+    "roc_auc": 0.8114,
+    "confusion_matrix": [
+      [
+        826,
+        76
+      ],
+      [
+        53,
+        45
+      ]
+    ],
+    "threshold": 0.5
+  },
+  "feature_importance": {
+    "log_amount_usd": 0.0377,
+    "amount_to_customer_avg_ratio": 0.0419,
+    "hour_sin": 0.0391,
+    "hour_cos": 0.0321,
+    "is_night_tx": 0.0605,
+    "is_high_risk_channel": 0.0796,
+    "is_online_channel": 0.0573,
+    "is_high_risk_category": 0.1083,
+    "is_high_risk_country": 0.0635,
+    "is_elevated_country": 0.0452,
+    "is_geo_mismatch": 0.3209,
+    "customer_risk_tier_num": 0.045,
+    "customer_tx_velocity_24h": 0.0436,
+    "is_cross_currency": 0.0254
+  },
+  "comparison": [
+    {
+      "algorithm": "XGBoostClassifier",
+      "precision": 0.3719,
+      "recall": 0.4592,
+      "f1_score": 0.411,
+      "roc_auc": 0.8114,
+      "confusion_matrix": [
+        [
+          826,
+          76
+        ],
+        [
+          53,
+          45
+        ]
+      ],
+      "threshold": 0.5
+    },
+    {
+      "algorithm": "RandomForestClassifier",
+      "precision": 0.359,
+      "recall": 0.4286,
+      "f1_score": 0.3907,
+      "roc_auc": 0.817,
+      "confusion_matrix": [
+        [
+          827,
+          75
+        ],
+        [
+          56,
+          42
+        ]
+      ],
+      "threshold": 0.5
+    }
+  ],
+  "artifact_path": "ml/models/fraud_model.joblib",
+  "trained_at": "2026-12-10T06:13:07.268706+00:00"
+}

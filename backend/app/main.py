@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.audit import router as audit_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.customers import router as customers_router
+from app.api.v1.fraud import router as fraud_router
 from app.api.v1.risk import router as risk_router
 from app.api.v1.transactions import router as transactions_router
 from app.core.config import get_settings
@@ -58,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(customers_router, prefix=settings.api_v1_prefix)
     app.include_router(transactions_router, prefix=settings.api_v1_prefix)
     app.include_router(risk_router, prefix=settings.api_v1_prefix)
+    app.include_router(fraud_router, prefix=settings.api_v1_prefix)
     return app
 
 
