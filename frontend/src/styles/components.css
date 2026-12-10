@@ -1036,3 +1036,44 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Confusion matrix cells */
+.fs-cm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.fs-cm-cell {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--fs-border);
+}
+
+.fs-cm-cell span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fs-ink-muted);
+}
+
+.fs-cm-cell strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 22px;
+  color: var(--fs-navy);
+}
+
+.fs-cm-cell--tn,
+.fs-cm-cell--tp {
+  background: var(--fs-green-bg);
+}
+
+.fs-cm-cell--fp {
+  background: var(--fs-yellow-bg);
+}
+
+.fs-cm-cell--fn {
+  background: var(--fs-red-bg);
+}
