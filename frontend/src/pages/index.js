@@ -5,6 +5,7 @@ export { ExpenseForecastPage } from "./ExpenseForecastPage";
 export { FraudIntelligencePage } from "./FraudIntelligencePage";
 export { InvestigationsPage } from "./InvestigationsPage";
 export { LoginPage } from "./LoginPage";
+export { PlatformOpsPage } from "./PlatformOpsPage";
 export { ReconciliationPage } from "./ReconciliationPage";
 export { TransactionDrawer } from "./TransactionDrawer";
 export { TransactionsPage } from "./TransactionsPage";
