@@ -42,22 +42,22 @@ export function validateTransactionCreate(values) {
   if (!Number.isInteger(customerId) || customerId <= 0) {
     errors.customer_id = "Select a valid customer.";
   }
-  const amount = Number(values.amount_original);
+  const amount = Number(values.original_amount);
   if (!Number.isFinite(amount) || amount <= 0) {
-    errors.amount_original = "Amount must be greater than zero.";
+    errors.original_amount = "Amount must be greater than zero.";
   }
-  if (!String(values.merchant_name || "").trim()) {
-    errors.merchant_name = "Merchant name is required.";
+  if (!String(values.merchant_name || "").trim() || String(values.merchant_name).trim().length < 2) {
+    errors.merchant_name = "Merchant name must be at least 2 characters.";
   }
-  if (!String(values.merchant_category || "").trim()) {
+  if (!String(values.merchant_category || "").trim() || String(values.merchant_category).trim().length < 2) {
     errors.merchant_category = "Merchant category is required.";
   }
-  if (!String(values.currency || "").trim() || String(values.currency).trim().length !== 3) {
-    errors.currency = "Use a 3-letter ISO currency code.";
+  if (!String(values.original_currency || "").trim() || String(values.original_currency).trim().length < 3) {
+    errors.original_currency = "Use a 3-letter ISO currency code.";
   }
   const country = String(values.country || "").trim();
-  if (country.length < 2 || country.length > 3) {
-    errors.country = "Use a 2-3 letter country code.";
+  if (country.length < 2 || country.length > 8) {
+    errors.country = "Use a valid country code (2-8 chars).";
   }
   return errors;
 }
