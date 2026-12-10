@@ -11,6 +11,7 @@ from app.api.v1.analytics import router as analytics_router
 from app.api.v1.api_keys import router as api_keys_router
 from app.api.v1.audit import router as audit_router
 from app.api.v1.auth import router as auth_router
+from app.api.v1.compliance import router as compliance_router
 from app.api.v1.customers import router as customers_router
 from app.api.v1.data_quality import router as data_quality_router
 from app.api.v1.fraud import router as fraud_router
@@ -92,6 +93,7 @@ def create_app() -> FastAPI:
     app.include_router(webhooks_router, prefix=settings.api_v1_prefix)
     app.include_router(rules_router, prefix=settings.api_v1_prefix)
     app.include_router(data_quality_router, prefix=settings.api_v1_prefix)
+    app.include_router(compliance_router, prefix=settings.api_v1_prefix)
     return app
 
 

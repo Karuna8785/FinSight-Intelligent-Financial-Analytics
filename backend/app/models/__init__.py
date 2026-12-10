@@ -2,6 +2,7 @@
 
 from app.models.api_key import ApiKey
 from app.models.auth_tokens import RefreshToken, RevokedToken
+from app.models.compliance import AuditHashChain, ChargebackCase
 from app.models.customer import Customer
 from app.models.fraud import FraudPrediction, ModelVersion, RiskScore
 from app.models.governance import Alert, AuditLog, FinancialReport
@@ -41,4 +42,6 @@ __all__ = [
     "FinancialReport",
     "Alert",
     "AuditLog",
+    "AuditHashChain",
+    "ChargebackCase",
 ]
