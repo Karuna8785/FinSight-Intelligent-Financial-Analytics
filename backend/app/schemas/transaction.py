@@ -81,6 +81,15 @@ class TransactionListResponse(BaseModel):
     meta: PaginatedMeta
 
 
+class TransactionCursorResponse(BaseModel):
+    """Cursor-paginated high-volume transaction feed response."""
+
+    items: list[TransactionOut]
+    next_cursor: int | None
+    has_more: bool
+    limit: int
+
+
 class TransactionCsvImportResult(BaseModel):
     """Summary of bulk CSV transaction ingestion."""
 

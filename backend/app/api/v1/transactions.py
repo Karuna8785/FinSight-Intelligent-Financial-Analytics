@@ -16,6 +16,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload, sessionmaker
 
@@ -29,6 +30,7 @@ from app.schemas.transaction import (
     MultiCurrencyAnalyticsOut,
     TransactionCreate,
     TransactionCsvImportResult,
+    TransactionCursorResponse,
     TransactionListResponse,
     TransactionOut,
     TransactionStatusUpdate,
@@ -50,7 +52,9 @@ from app.services.transaction_service import (
     get_multi_currency_analytics,
     import_transactions_csv,
     list_transactions,
+    list_transactions_cursor,
     serialize_transaction,
+    stream_transactions_export,
     update_transaction_status,
 )
 
@@ -223,6 +227,54 @@ def multi_currency_analytics(
 ) -> MultiCurrencyAnalyticsOut:
     """Return currency-wise volume and USD equivalents using simulated FX rates."""
     return MultiCurrencyAnalyticsOut(**get_multi_currency_analytics(db))
+
+
+@router.get("/cursor", response_model=TransactionCursorResponse)
+def get_transactions_cursor(
+    cursor_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=25, ge=1, le=200),
+    status_filter: str | None = Query(default=None, alias="status"),
+    is_suspicious: bool | None = Query(default=None),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TransactionCursorResponse:
+    """Keyset cursor-paginated feed for high-volume transaction traversal."""
+    rows, next_cursor, has_more = list_transactions_cursor(
+        db,
+        cursor_id=cursor_id,
+        limit=limit,
+        status_filter=status_filter,
+        is_suspicious=is_suspicious,
+    )
+    return TransactionCursorResponse(
+        items=[serialize_transaction(t) for t in rows],
+        next_cursor=next_cursor,
+        has_more=has_more,
+        limit=limit,
+    )
+
+
+@router.get("/export")
+def export_transactions_stream(
+    export_format: str = Query(default="csv", pattern=r"^(csv|jsonl)$"),
+    status_filter: str | None = Query(default=None, alias="status"),
+    is_suspicious: bool | None = Query(default=None),
+    _user: User = Depends(require_roles("admin", "analyst", "auditor")),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Stream CSV or JSONL exports for large transaction datasets."""
+    media_type = "application/x-ndjson" if export_format == "jsonl" else "text/csv"
+    ext = "jsonl" if export_format == "jsonl" else "csv"
+    return StreamingResponse(
+        stream_transactions_export(
+            db,
+            export_format=export_format,
+            status_filter=status_filter,
+            is_suspicious=is_suspicious,
+        ),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="finsight-transactions.{ext}"'},
+    )
 
 
 @router.get("/{transaction_id}", response_model=TransactionOut)

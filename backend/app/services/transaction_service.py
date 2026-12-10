@@ -401,3 +401,133 @@ def get_multi_currency_analytics(db: Session) -> dict[str, Any]:
         "disclaimer": SIMULATED_FX_DISCLAIMER,
         "currencies": items,
     }
+
+
+def list_transactions_cursor(
+    db: Session,
+    *,
+    cursor_id: int | None = None,
+    limit: int = 50,
+    status_filter: str | None = None,
+    is_suspicious: bool | None = None,
+) -> tuple[list[Transaction], int | None, bool]:
+    """Return descending-ID keyset-paginated transactions for high-volume feeds."""
+    stmt = (
+        select(Transaction)
+        .options(joinedload(Transaction.customer), joinedload(Transaction.risk_score))
+        .order_by(desc(Transaction.id))
+    )
+    if cursor_id is not None:
+        stmt = stmt.where(Transaction.id < cursor_id)
+    if status_filter:
+        stmt = stmt.where(Transaction.status == status_filter)
+    if is_suspicious is not None:
+        stmt = stmt.where(Transaction.is_suspicious.is_(is_suspicious))
+
+    fetched = list(db.scalars(stmt.limit(limit + 1)).all())
+    has_more = len(fetched) > limit
+    items = fetched[:limit]
+    next_cursor = items[-1].id if has_more and items else None
+    return items, next_cursor, has_more
+
+
+def stream_transactions_export(
+    db: Session,
+    *,
+    export_format: str = "csv",
+    status_filter: str | None = None,
+    is_suspicious: bool | None = None,
+    batch_size: int = 200,
+):
+    """Yield streaming CSV or JSONL chunks for large transaction exports."""
+    import json as _json
+
+    stmt = (
+        select(Transaction)
+        .options(joinedload(Transaction.customer), joinedload(Transaction.risk_score))
+        .order_by(desc(Transaction.id))
+    )
+    if status_filter:
+        stmt = stmt.where(Transaction.status == status_filter)
+    if is_suspicious is not None:
+        stmt = stmt.where(Transaction.is_suspicious.is_(is_suspicious))
+
+    if export_format == "csv":
+        header_buf = io.StringIO()
+        csv.writer(header_buf).writerow(
+            [
+                "id",
+                "transaction_ref",
+                "customer_id",
+                "customer_name",
+                "merchant_name",
+                "merchant_category",
+                "channel",
+                "country",
+                "original_amount",
+                "original_currency",
+                "amount_usd",
+                "direction",
+                "status",
+                "is_suspicious",
+                "risk_score",
+                "risk_level",
+                "transaction_time",
+            ]
+        )
+        yield header_buf.getvalue()
+
+    offset = 0
+    while True:
+        batch = list(db.scalars(stmt.offset(offset).limit(batch_size)).all())
+        if not batch:
+            break
+        if export_format == "jsonl":
+            for tx in batch:
+                yield (
+                    _json.dumps(
+                        {
+                            "id": tx.id,
+                            "transaction_ref": tx.transaction_ref,
+                            "customer_id": tx.customer_id,
+                            "customer_name": tx.customer.full_name if tx.customer else None,
+                            "merchant_name": tx.merchant_name,
+                            "channel": tx.channel,
+                            "country": tx.country,
+                            "amount_usd": tx.amount_usd,
+                            "original_currency": tx.original_currency,
+                            "status": tx.status,
+                            "is_suspicious": tx.is_suspicious,
+                            "risk_score": tx.risk_score.numeric_score if tx.risk_score else None,
+                            "transaction_time": tx.transaction_time.isoformat(),
+                        }
+                    )
+                    + "\n"
+                )
+        else:
+            chunk_buf = io.StringIO()
+            writer = csv.writer(chunk_buf)
+            for tx in batch:
+                writer.writerow(
+                    [
+                        tx.id,
+                        tx.transaction_ref,
+                        tx.customer_id,
+                        tx.customer.full_name if tx.customer else "",
+                        tx.merchant_name,
+                        tx.merchant_category,
+                        tx.channel,
+                        tx.country,
+                        tx.original_amount,
+                        tx.original_currency,
+                        tx.amount_usd,
+                        tx.direction,
+                        tx.status,
+                        tx.is_suspicious,
+                        tx.risk_score.numeric_score if tx.risk_score else "",
+                        tx.risk_score.risk_level if tx.risk_score else "",
+                        tx.transaction_time.isoformat(),
+                    ]
+                )
+            yield chunk_buf.getvalue()
+        offset += batch_size
