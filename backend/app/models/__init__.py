@@ -1,5 +1,6 @@
 """Centralized export of all 14 FinSight ORM models."""
 
+from app.models.auth_tokens import RefreshToken, RevokedToken
 from app.models.customer import Customer
 from app.models.fraud import FraudPrediction, ModelVersion, RiskScore
 from app.models.governance import Alert, AuditLog, FinancialReport
@@ -11,6 +12,8 @@ from app.models.user import Role, User
 __all__ = [
     "Role",
     "User",
+    "RefreshToken",
+    "RevokedToken",
     "Customer",
     "Transaction",
     "ModelVersion",

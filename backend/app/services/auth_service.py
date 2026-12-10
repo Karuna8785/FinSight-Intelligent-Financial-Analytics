@@ -2,13 +2,24 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import HTTPException, status
+import jwt
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    hash_password,
+    hash_token,
+    verify_password,
+)
 from app.database.base import utcnow
+from app.models.auth_tokens import RefreshToken, RevokedToken
 from app.models.user import Role, User
 from app.schemas.auth import (
     AdminRoleUpdateRequest,
@@ -84,10 +95,33 @@ def register_user(db: Session, payload: RegisterRequest, ip_address: str = "127.
     return db.scalar(select(User).options(joinedload(User.role)).where(User.id == user.id)) or user
 
 
+def _issue_refresh_token(
+    db: Session,
+    *,
+    user: User,
+    ip_address: str,
+    family_id: str | None = None,
+) -> tuple[str, str]:
+    raw_refresh, jti, resolved_family, expires_at = create_refresh_token(
+        subject=str(user.id),
+        family_id=family_id,
+    )
+    record = RefreshToken(
+        user_id=user.id,
+        token_hash=hash_token(raw_refresh),
+        jti=jti,
+        family_id=resolved_family,
+        expires_at=expires_at,
+        ip_address=ip_address,
+    )
+    db.add(record)
+    return raw_refresh, jti
+
+
 def authenticate_user(
     db: Session, identifier: str, password: str, ip_address: str = "127.0.0.1"
-) -> tuple[str, User]:
-    """Validate credentials and issue a signed JWT access token."""
+) -> tuple[str, str, User]:
+    """Validate credentials and issue signed JWT access and rotating refresh tokens."""
     cleaned = identifier.strip()
     user = db.scalar(
         select(User)
@@ -122,6 +156,7 @@ def authenticate_user(
         role=user.role.name,
         extra_claims={"email": user.email, "username": user.username},
     )
+    refresh_token, _jti = _issue_refresh_token(db, user=user, ip_address=ip_address)
     record_audit_event(
         db,
         action="USER_LOGIN",
@@ -134,7 +169,201 @@ def authenticate_user(
     )
     db.commit()
     db.refresh(user)
-    return token, user
+    return token, refresh_token, user
+
+
+def rotate_refresh_token(
+    db: Session,
+    *,
+    raw_refresh_token: str,
+    ip_address: str = "127.0.0.1",
+) -> tuple[str, str, User]:
+    """Rotate a valid refresh token and revoke the entire family if reuse is detected."""
+    try:
+        payload = decode_token(raw_refresh_token, expected_type="refresh")
+        jti = str(payload.get("jti", ""))
+        user_id = int(payload.get("sub", "0"))
+    except (jwt.PyJWTError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token.",
+        ) from exc
+
+    token_row = db.scalar(
+        select(RefreshToken).where(
+            RefreshToken.jti == jti,
+            RefreshToken.token_hash == hash_token(raw_refresh_token),
+        )
+    )
+    if token_row is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token was not recognized.",
+        )
+
+    now = utcnow()
+    if token_row.revoked_at is not None:
+        # Refresh token reuse detected -> revoke every active token in this family
+        family_rows = list(
+            db.scalars(
+                select(RefreshToken).where(
+                    RefreshToken.family_id == token_row.family_id,
+                    RefreshToken.revoked_at.is_(None),
+                )
+            ).all()
+        )
+        for row in family_rows:
+            row.revoked_at = now
+        record_audit_event(
+            db,
+            action="REFRESH_REUSE_DETECTED",
+            resource_type="auth",
+            resource_id=str(user_id),
+            actor_user_id=user_id,
+            details={"family_id": token_row.family_id, "reused_jti": jti},
+            ip_address=ip_address,
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token reuse detected; session family revoked.",
+        )
+
+    expires_at = token_row.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= now:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token has expired.",
+        )
+
+    user = db.scalar(select(User).options(joinedload(User.role)).where(User.id == user_id))
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is inactive or missing.",
+        )
+
+    new_refresh, new_jti = _issue_refresh_token(
+        db,
+        user=user,
+        ip_address=ip_address,
+        family_id=token_row.family_id,
+    )
+    token_row.revoked_at = now
+    token_row.replaced_by_jti = new_jti
+
+    new_access = create_access_token(
+        subject=str(user.id),
+        role=user.role.name,
+        extra_claims={"email": user.email, "username": user.username},
+    )
+    record_audit_event(
+        db,
+        action="TOKEN_REFRESHED",
+        resource_type="auth",
+        resource_id=str(user.id),
+        actor_user_id=user.id,
+        actor_email=user.email,
+        details={"old_jti": jti, "new_jti": new_jti},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return new_access, new_refresh, user
+
+
+def revoke_session_tokens(
+    db: Session,
+    *,
+    user: User,
+    raw_access_token: str | None,
+    raw_refresh_token: str | None = None,
+    revoke_all: bool = False,
+    ip_address: str = "127.0.0.1",
+) -> int:
+    """Revoke the active access JWT and matching/all refresh tokens on logout."""
+    now = utcnow()
+    revoked_count = 0
+
+    if raw_access_token:
+        try:
+            payload = decode_token(raw_access_token, expected_type="access")
+            jti = payload.get("jti")
+            exp_ts = payload.get("exp")
+            if jti:
+                existing = db.scalar(select(RevokedToken).where(RevokedToken.jti == str(jti)))
+                if existing is None:
+                    exp_dt = (
+                        datetime.fromtimestamp(int(exp_ts), tz=timezone.utc)
+                        if exp_ts
+                        else now
+                    )
+                    db.add(
+                        RevokedToken(
+                            jti=str(jti),
+                            token_type="access",
+                            user_id=user.id,
+                            expires_at=exp_dt,
+                            reason="logout",
+                        )
+                    )
+                    revoked_count += 1
+        except jwt.PyJWTError:
+            pass
+
+    if revoke_all:
+        active_rows = list(
+            db.scalars(
+                select(RefreshToken).where(
+                    RefreshToken.user_id == user.id,
+                    RefreshToken.revoked_at.is_(None),
+                )
+            ).all()
+        )
+        for row in active_rows:
+            row.revoked_at = now
+            revoked_count += 1
+    elif raw_refresh_token:
+        row = db.scalar(
+            select(RefreshToken).where(
+                RefreshToken.user_id == user.id,
+                RefreshToken.token_hash == hash_token(raw_refresh_token),
+                RefreshToken.revoked_at.is_(None),
+            )
+        )
+        if row is not None:
+            row.revoked_at = now
+            revoked_count += 1
+
+    record_audit_event(
+        db,
+        action="USER_LOGOUT",
+        resource_type="auth",
+        resource_id=str(user.id),
+        actor_user_id=user.id,
+        actor_email=user.email,
+        details={"revoke_all": revoke_all, "revoked_count": revoked_count},
+        ip_address=ip_address,
+    )
+    db.commit()
+    return revoked_count
+
+
+def list_active_sessions(db: Session, user_id: int) -> list[RefreshToken]:
+    """Return non-revoked refresh token sessions for a user."""
+    now = utcnow()
+    return list(
+        db.scalars(
+            select(RefreshToken)
+            .where(
+                RefreshToken.user_id == user_id,
+                RefreshToken.revoked_at.is_(None),
+                RefreshToken.expires_at > now,
+            )
+            .order_by(RefreshToken.created_at.desc())
+        ).all()
+    )
 
 
 def update_user_profile(

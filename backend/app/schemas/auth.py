@@ -53,12 +53,39 @@ class LoginRequest(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    """JWT access token paired with authenticated user info."""
+    """JWT access token and optional rotating refresh token paired with user info."""
 
     access_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     expires_in_minutes: int
     user: UserOut
+
+
+class RefreshTokenRequest(BaseModel):
+    """Request payload to exchange a refresh token for a rotated token pair."""
+
+    refresh_token: str = Field(min_length=16, max_length=2048)
+
+
+class LogoutRequest(BaseModel):
+    """Optional refresh token or global session revocation options on logout."""
+
+    refresh_token: str | None = None
+    revoke_all: bool = False
+
+
+class SessionOut(BaseModel):
+    """Active refresh token session metadata."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    jti: str
+    family_id: str
+    ip_address: str
+    expires_at: datetime
+    created_at: datetime
 
 
 class ProfileUpdateRequest(BaseModel):

@@ -12,9 +12,19 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import decode_access_token
 from app.database.session import get_db
+from app.models.auth_tokens import RevokedToken
 from app.models.user import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_bearer_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> str | None:
+    """Return raw Bearer token string if provided."""
+    if credentials is None or not credentials.credentials:
+        return None
+    return credentials.credentials
 
 
 def get_client_ip(request: Request) -> str:
@@ -46,6 +56,15 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired authentication token.",
         ) from exc
+
+    jti = payload.get("jti")
+    if jti:
+        revoked = db.scalar(select(RevokedToken).where(RevokedToken.jti == str(jti)))
+        if revoked is not None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication token has been revoked.",
+            )
 
     user = db.scalar(select(User).options(joinedload(User.role)).where(User.id == user_id))
     if user is None or not user.is_active:
