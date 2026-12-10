@@ -16,7 +16,9 @@ from app.api.v1.fraud import router as fraud_router
 from app.api.v1.governance import router as governance_router
 from app.api.v1.reconciliation import router as reconciliation_router
 from app.api.v1.risk import router as risk_router
+from app.api.v1.rules import router as rules_router
 from app.api.v1.transactions import router as transactions_router
+from app.api.v1.webhooks import router as webhooks_router
 from app.core.config import get_settings
 from app.database.base import Base
 from app.database.seed import seed_database
@@ -83,6 +85,8 @@ def create_app() -> FastAPI:
     app.include_router(analytics_router, prefix=settings.api_v1_prefix)
     app.include_router(reconciliation_router, prefix=settings.api_v1_prefix)
     app.include_router(governance_router, prefix=settings.api_v1_prefix)
+    app.include_router(webhooks_router, prefix=settings.api_v1_prefix)
+    app.include_router(rules_router, prefix=settings.api_v1_prefix)
     return app
 
 
