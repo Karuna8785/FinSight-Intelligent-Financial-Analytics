@@ -4,9 +4,20 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, sessionmaker
 
 from app.core.deps import get_client_ip, get_current_user, require_roles
 from app.database.session import get_db
@@ -14,6 +25,7 @@ from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.common import PaginatedMeta
 from app.schemas.transaction import (
+    IngestionJobOut,
     MultiCurrencyAnalyticsOut,
     TransactionCreate,
     TransactionCsvImportResult,
@@ -21,7 +33,18 @@ from app.schemas.transaction import (
     TransactionOut,
     TransactionStatusUpdate,
 )
+from app.services.batch_ingestion_service import (
+    create_ingestion_job,
+    execute_ingestion_job,
+    get_ingestion_job,
+    list_ingestion_jobs,
+)
 from app.services.fx_service import SIMULATED_FX_DISCLAIMER, list_supported_currencies
+from app.services.idempotency_service import (
+    compute_request_hash,
+    lookup_idempotent_response,
+    store_idempotent_response,
+)
 from app.services.transaction_service import (
     create_transaction,
     get_multi_currency_analytics,
@@ -81,12 +104,86 @@ def get_transactions(
 def add_transaction(
     payload: TransactionCreate,
     request: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     actor: User = Depends(require_roles("admin", "analyst")),
     db: Session = Depends(get_db),
 ) -> TransactionOut:
-    """Create a transaction, apply simulated FX conversion, and evaluate risk."""
+    """Create a transaction, apply simulated FX conversion, and evaluate risk (idempotent when key supplied)."""
+    if idempotency_key:
+        req_hash = compute_request_hash(payload.model_dump(mode="json"))
+        cached = lookup_idempotent_response(
+            db,
+            idempotency_key=idempotency_key.strip(),
+            endpoint="POST:/api/v1/transactions",
+            request_hash=req_hash,
+        )
+        if cached is not None:
+            return TransactionOut(**cached)
+
     tx = create_transaction(db, payload, actor=actor, ip_address=get_client_ip(request))
-    return serialize_transaction(tx)
+    serialized = serialize_transaction(tx)
+    if idempotency_key:
+        store_idempotent_response(
+            db,
+            idempotency_key=idempotency_key.strip(),
+            endpoint="POST:/api/v1/transactions",
+            actor_id=actor.id,
+            request_hash=compute_request_hash(payload.model_dump(mode="json")),
+            response_status=status.HTTP_201_CREATED,
+            response_body=serialized.model_dump(mode="json"),
+        )
+    return serialized
+
+
+@router.post("/batch-jobs", response_model=IngestionJobOut, status_code=status.HTTP_202_ACCEPTED)
+async def enqueue_batch_csv_job(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    actor: User = Depends(require_roles("admin", "analyst")),
+    db: Session = Depends(get_db),
+) -> IngestionJobOut:
+    """Queue an asynchronous batch CSV transaction ingestion job with progress tracking."""
+    raw = await file.read()
+    try:
+        csv_text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="CSV file must be UTF-8 encoded.",
+        ) from exc
+
+    job = create_ingestion_job(db, filename=file.filename or "batch.csv", csv_text=csv_text, actor=actor)
+    session_factory = sessionmaker(autocommit=False, autoflush=False, bind=db.get_bind())
+    background_tasks.add_task(
+        execute_ingestion_job,
+        session_factory,
+        job_id=job.id,
+        csv_text=csv_text,
+        actor_id=actor.id,
+        ip_address=get_client_ip(request),
+    )
+    return IngestionJobOut.model_validate(job)
+
+
+@router.get("/batch-jobs", response_model=list[IngestionJobOut])
+def get_batch_jobs(
+    limit: int = Query(default=25, ge=1, le=100),
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[IngestionJobOut]:
+    """List recent batch CSV ingestion jobs."""
+    return [IngestionJobOut.model_validate(j) for j in list_ingestion_jobs(db, limit=limit)]
+
+
+@router.get("/batch-jobs/{job_code}", response_model=IngestionJobOut)
+def get_batch_job_detail(
+    job_code: str,
+    _user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> IngestionJobOut:
+    """Return status and error details for a batch CSV ingestion job."""
+    return IngestionJobOut.model_validate(get_ingestion_job(db, job_code))
 
 
 @router.post("/import-csv", response_model=TransactionCsvImportResult)
