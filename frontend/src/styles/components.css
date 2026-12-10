@@ -1077,3 +1077,117 @@
 .fs-cm-cell--fn {
   background: var(--fs-red-bg);
 }
+
+/* Sidebar command palette button, Kanban, and Investigation notes */
+.fs-sidebar-cmd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd7e5;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  margin-bottom: 18px;
+}
+
+.fs-sidebar-cmd kbd {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.fs-kanban {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(190px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.fs-kanban__col {
+  background: var(--fs-surface-muted);
+  border: 1px solid var(--fs-border);
+  border-radius: 10px;
+  padding: 10px;
+  min-height: 260px;
+}
+
+.fs-kanban__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--fs-navy);
+}
+
+.fs-kanban__head span {
+  background: #e4eaf2;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.fs-kanban__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fs-kanban__card {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--fs-border);
+  background: var(--fs-surface);
+  border-radius: 8px;
+  padding: 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fs-kanban__card:hover {
+  border-color: var(--fs-navy);
+}
+
+.fs-kanban__card strong {
+  font-size: 12px;
+  color: var(--fs-navy);
+}
+
+.fs-kanban__card span,
+.fs-kanban__card small {
+  font-size: 11px;
+  color: var(--fs-ink-muted);
+}
+
+.fs-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fs-note-card {
+  background: var(--fs-surface-muted);
+  border: 1px solid var(--fs-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.fs-note-card p {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.fs-note-card small {
+  color: var(--fs-ink-muted);
+  font-size: 11px;
+}
