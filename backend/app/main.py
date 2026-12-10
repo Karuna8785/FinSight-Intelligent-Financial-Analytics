@@ -14,6 +14,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.customers import router as customers_router
 from app.api.v1.fraud import router as fraud_router
 from app.api.v1.governance import router as governance_router
+from app.api.v1.health import router as health_router
 from app.api.v1.reconciliation import router as reconciliation_router
 from app.api.v1.risk import router as risk_router
 from app.api.v1.rules import router as rules_router
@@ -74,6 +75,8 @@ def create_app() -> FastAPI:
     @app.get("/health", tags=["Health"])
     def health_check() -> dict[str, str]:
         return {"status": "ok", "service": "finsight-api"}
+
+    app.include_router(health_router)
 
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
     app.include_router(api_keys_router, prefix=settings.api_v1_prefix)
