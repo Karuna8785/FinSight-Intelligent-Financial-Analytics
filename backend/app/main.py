@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.analytics import router as analytics_router
+from app.api.v1.api_keys import router as api_keys_router
 from app.api.v1.audit import router as audit_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.customers import router as customers_router
@@ -58,6 +59,7 @@ def create_app() -> FastAPI:
         return {"status": "ok", "service": "finsight-api"}
 
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
+    app.include_router(api_keys_router, prefix=settings.api_v1_prefix)
     app.include_router(audit_router, prefix=settings.api_v1_prefix)
     app.include_router(customers_router, prefix=settings.api_v1_prefix)
     app.include_router(transactions_router, prefix=settings.api_v1_prefix)

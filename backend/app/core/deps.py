@@ -1,17 +1,20 @@
-"""FastAPI dependencies for authentication, RBAC authorization, and client IP extraction."""
+"""FastAPI dependencies for JWT + API Key authentication, RBAC, and IP extraction."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timezone
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, hash_token
+from app.database.base import utcnow
 from app.database.session import get_db
+from app.models.api_key import ApiKey
 from app.models.auth_tokens import RevokedToken
 from app.models.user import User
 
@@ -37,42 +40,82 @@ def get_client_ip(request: Request) -> str:
     return "127.0.0.1"
 
 
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
-) -> User:
-    """Resolve and validate the currently authenticated user from Bearer JWT."""
-    if credentials is None or not credentials.credentials:
+def _resolve_api_key_user(db: Session, request: Request, raw_api_key: str) -> User:
+    key_row = db.scalar(select(ApiKey).where(ApiKey.key_hash == hash_token(raw_api_key)))
+    if key_row is None or not key_row.is_active or key_row.revoked_at is not None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication credentials were not provided.",
+            detail="Invalid or revoked API key.",
         )
 
-    try:
-        payload = decode_access_token(credentials.credentials)
-        user_id = int(payload.get("sub", "0"))
-    except (jwt.PyJWTError, ValueError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired authentication token.",
-        ) from exc
-
-    jti = payload.get("jti")
-    if jti:
-        revoked = db.scalar(select(RevokedToken).where(RevokedToken.jti == str(jti)))
-        if revoked is not None:
+    now = utcnow()
+    if key_row.expires_at is not None:
+        exp = key_row.expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=timezone.utc)
+        if exp <= now:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authentication token has been revoked.",
+                detail="API key has expired.",
             )
 
-    user = db.scalar(select(User).options(joinedload(User.role)).where(User.id == user_id))
-    if user is None or not user.is_active:
+    owner = db.scalar(
+        select(User).options(joinedload(User.role)).where(User.id == key_row.owner_user_id)
+    )
+    if owner is None or not owner.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authenticated user no longer exists or is inactive.",
+            detail="API key owner is inactive or missing.",
         )
-    return user
+
+    key_row.last_used_at = now
+    db.commit()
+    request.state.api_key_scopes = list(key_row.scopes_json or [])
+    request.state.api_key_id = key_row.id
+    return owner
+
+
+def get_current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    db: Session = Depends(get_db),
+) -> User:
+    """Resolve authenticated user via Bearer JWT or institutional X-API-Key."""
+    if credentials is not None and credentials.credentials:
+        try:
+            payload = decode_access_token(credentials.credentials)
+            user_id = int(payload.get("sub", "0"))
+        except (jwt.PyJWTError, ValueError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired authentication token.",
+            ) from exc
+
+        jti = payload.get("jti")
+        if jti:
+            revoked = db.scalar(select(RevokedToken).where(RevokedToken.jti == str(jti)))
+            if revoked is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Authentication token has been revoked.",
+                )
+
+        user = db.scalar(select(User).options(joinedload(User.role)).where(User.id == user_id))
+        if user is None or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authenticated user no longer exists or is inactive.",
+            )
+        return user
+
+    if x_api_key:
+        return _resolve_api_key_user(db, request, x_api_key.strip())
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Authentication credentials were not provided.",
+    )
 
 
 def require_roles(*allowed_roles: str) -> Callable[[User], User]:
