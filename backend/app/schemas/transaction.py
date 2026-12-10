@@ -91,6 +91,26 @@ class TransactionCsvImportResult(BaseModel):
     errors: list[dict[str, Any]]
 
 
+class IngestionJobOut(BaseModel):
+    """Batch CSV ingestion job progress and summary."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    job_code: str
+    filename: str
+    status: str
+    total_rows: int
+    processed_rows: int
+    imported_count: int
+    failed_count: int
+    flagged_count: int
+    errors_json: list[dict[str, Any]]
+    created_by_id: int | None
+    created_at: datetime
+    completed_at: datetime | None
+
+
 class CurrencySummaryItem(BaseModel):
     """Currency-level aggregated transaction statistics."""
 
