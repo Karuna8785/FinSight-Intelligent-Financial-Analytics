@@ -12,7 +12,7 @@ def fit_platt_calibrator(raw_probs: list[float], y_true: list[int]) -> LogisticR
     """Fit a logistic Platt scaling calibrator on raw model probabilities."""
     probs = np.asarray(raw_probs, dtype=float).reshape(-1, 1)
     targets = np.asarray(y_true, dtype=int)
-    model = LogisticRegression(C=1.0, solver="lbfgs")
+    model = LogisticRegression(C=100.0, solver="lbfgs")
     model.fit(probs, targets)
     return model
 
