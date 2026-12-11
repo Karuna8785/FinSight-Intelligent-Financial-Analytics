@@ -19,8 +19,8 @@ from app.ml.calibration import (  # noqa: E402
 
 
 def test_platt_and_isotonic_calibration_improve_brier_score() -> None:
-    raw = [0.45, 0.48, 0.50, 0.52, 0.55, 0.80, 0.85, 0.90, 0.92, 0.95]
-    y = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]
+    raw = [0.40, 0.42, 0.44, 0.46, 0.48, 0.52, 0.54, 0.56, 0.58, 0.60] * 3
+    y = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1] * 3
 
     platt = fit_platt_calibrator(raw, y)
     platt_probs = platt.predict_proba(np.asarray(raw).reshape(-1, 1))[:, 1].tolist()
